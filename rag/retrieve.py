@@ -49,7 +49,9 @@ def score_document(doc, words):
 
 
 # 检索主函数
-def retrieve(state):    
+def retrieve(state): 
+    if not state.get("retain_context", False):
+      state["context"] = ""   
     print("当前 state:", state)
     mode = state.get("mode", "rag")
     print("当前 mode:", mode)
@@ -80,6 +82,7 @@ def retrieve(state):
     # 去重    
     enriched_context = list(dict.fromkeys(enriched_context))    
     context = "\n\n".join(enriched_context)
+    state["current_topic"] = query_text
 
     
     print("最终 context:", context)    

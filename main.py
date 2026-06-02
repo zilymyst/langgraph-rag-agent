@@ -1,7 +1,7 @@
 import os
 os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
 from litellm import completion, query
-
+from rag.memory_manager import memory_manager  # 引入已拆出的节点
 import chromadb
 from rag.retrieve import retrieve
 from dotenv import load_dotenv
@@ -15,6 +15,9 @@ class State(TypedDict):
     context: str
     answer: str
     mode: str
+    current_topic: str
+
+    retain_context: bool
 
 # 加载环境变量
 load_dotenv()
@@ -28,7 +31,6 @@ siliconflow_ef = embedding_functions.OpenAIEmbeddingFunction(
 chroma_client = chromadb.PersistentClient(path="./chroma_db")
 
 #results = retrieve("你的查询内容")
-
 
 
 def generate(state):
@@ -96,11 +98,11 @@ def router(state):
 # ===== 构建 LangGraph 图 =====
 workflow = StateGraph(State)
 
-# 注册三个节点
+# 注册节点
 workflow.add_node("router", router)       # 路由节点：判断问题类型
 workflow.add_node("retrieve", retrieve)   # 检索节点：从 Chroma 查资料
 workflow.add_node("generate", generate)   # 生成节点：调 LLM 生成回答
-
+workflow.add_node("memory_manager", memory_manager)
 # 设置入口为 router（不再是 retrieve）
 workflow.set_entry_point("router")
 
@@ -109,13 +111,18 @@ workflow.set_entry_point("router")
 # - 否则走 retrieve
 workflow.add_conditional_edges(
     "router",
-    lambda state: state["mode"],
+
+    lambda state:
+        "memory_manager"
+        if state["mode"] == "rag"
+        else "generate",
+
     {
-        "chat": "generate",
-        "rag": "retrieve"
+        "memory_manager": "memory_manager",
+        "generate": "generate"
     }
 )
-
+workflow.add_edge("memory_manager", "retrieve")
 workflow.add_edge("retrieve", "generate")  # 检索完 → 生成
 workflow.add_edge("generate", END)         # 生成完 → 结束
 
