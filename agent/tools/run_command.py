@@ -1,13 +1,19 @@
-# agent/tools/run_command.py
 import subprocess
 
-ALLOWED_COMMANDS = ["python", "git status", "dir", "ls"]
+# 允许的命令列表（简单示例，可扩展）
+SAFE_COMMANDS = {
+    "dir": "workspace",
+    "ls": "workspace"
+}
+def run_command(command: str):
+    cmd_name = command.split()[0]
+    if cmd_name not in SAFE_COMMANDS:
+        return f"命令 {cmd_name} 不允许执行"
+    if cmd_name == "dir":
+         command = "dir workspace"
 
-def run_command(command: str) -> str:
-    if not any(command.startswith(cmd) for cmd in ALLOWED_COMMANDS):
-        return f"命令不允许: {command}"
     try:
-        result = subprocess.run(command, shell=True, capture_output=True, text=True)
-        return result.stdout or result.stderr
+        result = subprocess.check_output(command, shell=True, text=True)
+        return result.strip()
     except Exception as e:
-        return str(e)
+        return f"执行失败: {e}"

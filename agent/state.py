@@ -7,3 +7,5 @@ class State(TypedDict):
     current_step: int           # Executor当前执行步骤
     observation: str            # 每步工具执行结果
     result: str                 # 最终结果
+    history: List[str]          # 历史记录
+    retry_count: int
