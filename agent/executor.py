@@ -22,54 +22,31 @@ def executor(state: State) -> None:
         tool_name = task["tool"]
         args = task.get("args", {})
 
-        # write_file 占位符替换
-        if tool_name == "write_file":
-            if args.get("content") == "<read_file返回的内容>":
-                args["content"] = state["observation"]
+        # 如果是 run_command，加审批机制
+        if tool_name == "run_command":
 
-        # filepath -> path 兼容
-        if "filepath" in args:
-            args["path"] = args.pop("filepath")
-
-        # 执行工具
-        if tool_name in tool_map:
             try:
-                # ✅ 新增：打印当前执行工具
-                print(f"\n[Executor] Step {current_step+1}: 执行工具 -> {tool_name}")
-                print(f"[Executor] 参数: {args}")
+                  confirm = input(
+                      f"\n[审批] 是否执行命令: {args['command']} ? (y/n): "
+        ).strip().lower()
+
+            except (KeyboardInterrupt, EOFError):
+                   print("\n[审批] 输入异常，默认拒绝执行")
+                   confirm = "n"
+
+            if confirm != "y":
+                result = "用户拒绝执行命令"
+            else:
                 result = tool_map[tool_name](**args)
-                print(f"[Observation] {result}\n")
-
-                
-                state["observation"] = result
-
-                # 结构化保存历史
-                state["history"].append({
-                    "step": current_step + 1,
-                    "tool": tool_name,
-                    "args": args,
-                    "result": result
-                })
-                
-            except Exception as e:
-                state["observation"] = f"{tool_name}执行异常: {e}"
-                state["history"].append({
-                    "step": current_step + 1,
-                    "tool": tool_name,
-                    "args": args,
-                    "result": state["observation"]
-                })
         else:
-            state["observation"] = f"未知工具 {tool_name}"
-            state["history"].append({
-                "step": current_step + 1,
-                "tool": tool_name,
-                "args": args,
-                "result": state["observation"]
-            })
+            result = tool_map[tool_name](**args)
+
+        # 更新状态
+        state["observation"] = result
+        state["history"].append(result)
 
         current_step += 1
         state["current_step"] = current_step
 
-    # 最终结果
+    # 最终结果示例
     state["result"] = "任务执行完成"

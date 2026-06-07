@@ -3,7 +3,7 @@ import subprocess
 # 允许的命令列表（简单示例，可扩展）
 SAFE_COMMANDS = {
     "dir": "workspace",
-    "ls": "workspace"
+   
 }
 def run_command(command: str):
     cmd_name = command.split()[0]
