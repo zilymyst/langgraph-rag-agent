@@ -11,7 +11,9 @@ dependencies = [
     "litellm>=1.83.0",
     "magika>=0.6.2",
     "markitdown>=0.1.5",
+    "mem0ai>=2.0.7",
     "onnxruntime>=1.24.4",
     "openai>=2.31.0",
     "python-dotenv>=1.2.2",
+    "qdrant-client>=1.18.0",
 ]

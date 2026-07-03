@@ -1,0 +1,1 @@
+print("我喜欢python")
