@@ -1,6 +1,7 @@
 # executor.py
 from agent.state import State
 from agent.tools import list_dir, read_file, write_file, run_command
+from agent.tools import list_dir, read_file, write_file, run_command, browser 
 
 # 工具映射
 tool_map = {
@@ -8,6 +9,7 @@ tool_map = {
     "read_file": read_file,
     "write_file": write_file,
     "run_command": run_command,
+    "browser": browser,
 }
 
 def executor(state: State) -> None:
