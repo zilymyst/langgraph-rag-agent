@@ -1,13 +1,24 @@
-# agent/tools/list_dir.py
+import sys
 import os
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-WORKSPACE_DIR = os.path.abspath("./workspace")
+from security.path_guard import check_path, BLOCKED_FILES
 
 def list_dir(path: str) -> str:
-    path = os.path.abspath(path)
-    if not path.startswith(WORKSPACE_DIR):
-        return "目录限制，无法访问"
+    result = check_path(path, tool="list_dir")
+    if not result["ok"]:
+        return result["error"]
+
     try:
-        return "\n".join(os.listdir(path))
+        names = os.listdir(result["path"])
+        safe_names = []
+
+        for name in names:
+            if name in BLOCKED_FILES:
+                safe_names.append("[blocked sensitive file]")
+            else:
+                safe_names.append(name)
+
+        return "\n".join(safe_names)
     except Exception as e:
-        return str(e)
+        return f"读取目录失败: {e}"
