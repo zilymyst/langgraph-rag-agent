@@ -16,13 +16,17 @@ def executor(state: State) -> None:
 
     while current_step < len(plan):
         task = plan[current_step]
-        tool_name = task["tool"]
-        args = task.get("args", {})
+        tool_name = task.get("tool", task.get("function", ""))
+        args = task.get("args", task.get("params", {}))
+
+        # 替换 {{observation}} 占位符
+        for key, val in args.items():
+            if isinstance(val, str) and "{{observation}}" in val:
+                args[key] = val.replace("{{observation}}", state.get("observation", ""))
 
         if need_approval(tool_name):
             if not ask_approval(tool_name, args):
                 result = "用户拒绝执行"
-
                 state["observation"] = result
                 state["history"].append(result)
                 current_step += 1
@@ -30,10 +34,9 @@ def executor(state: State) -> None:
                 continue
 
         result = tool_map[tool_name](**args)
-
         state["observation"] = result
         state["history"].append(result)
         current_step += 1
         state["current_step"] = current_step
 
-    state["result"] = "任务执行完成"
+    state["result"] = ""
