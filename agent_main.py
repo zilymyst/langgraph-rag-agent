@@ -2,7 +2,8 @@
 from agent.state import State
 from agent.planner import planner
 from agent.executor import executor
-import copy
+from security.trace import start_trace, end_trace
+import time
 
 MAX_STEPS = 5  # 最多循环次数
 
@@ -17,6 +18,11 @@ def run_agent_task(task_description: str):
         "history": []
     }
 
+    # 开始 Trace
+    trace_id = start_trace(task_description)
+    total_start = time.time()
+
+
     print("\n" + "=" * 50)
     print("Agent 规划与执行")
     print("=" * 50)
@@ -26,7 +32,12 @@ def run_agent_task(task_description: str):
 
     # 一次执行
     if state["plan"]:
-        executor(state)
+        executor(state,trace_id)
+
+    # 结束 Trace
+    total_duration = time.time() - total_start
+    end_trace(trace_id, len(state["history"]), total_duration)
+
 
     # 输出结果
     print("\n=== 执行结果 ===")
@@ -34,7 +45,7 @@ def run_agent_task(task_description: str):
         print(f"Step {i}: {obs}")
 
     if state["history"]:
-        print(f"\n共执行 {len(state['history'])} 步，任务完成。")
+        print(f"\n共执行 {len(state['history'])} 步，耗时 {total_duration:.1f}s，Trace ID: {trace_id}")
     else:
         print("\n未生成执行计划。")
 
