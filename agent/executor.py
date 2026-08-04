@@ -12,10 +12,17 @@ tool_map = {
     "browser": browser,
 }
 
+# 死循环检测阈值
+MAX_REPEAT = 3  # 同一个工具+参数连续重复3次，判定为死循环
+
 def executor(state: State, trace_id: str = "") -> None:
     plan = state.get("plan", [])
     current_step = state.get("current_step", 0)
     step_num = 0
+
+    # 死循环检测：记录上一次执行的工具+参数
+    last_call = None  # (tool_name, args_str)
+    repeat_count = 0
 
     while current_step < len(plan):
         task = plan[current_step]
@@ -27,6 +34,22 @@ def executor(state: State, trace_id: str = "") -> None:
         for key, val in args.items():
             if isinstance(val, str) and "{{observation}}" in val:
                 args[key] = val.replace("{{observation}}", state.get("observation", ""))
+
+        # 死循环检测
+        current_call = (tool_name, str(sorted(args.items())))
+        if current_call == last_call:
+            repeat_count += 1
+            if repeat_count >= MAX_REPEAT:
+                result = f"检测到死循环：{tool_name} 连续重复 {repeat_count} 次，已终止执行"
+                print(f"\n⚠️ {result}")
+                state["observation"] = result
+                state["history"].append(result)
+                if trace_id:
+                    trace_step(trace_id, step_num, tool_name, args, result, 0)
+                break
+        else:
+            repeat_count = 0
+        last_call = current_call
 
         # 工具不存在
         if tool_name not in tool_map:
