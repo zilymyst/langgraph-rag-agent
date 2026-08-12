@@ -34,3 +34,10 @@
 - 14 个攻击场景对比：防护前 13/14 暴露漏洞，防护后 14/14 全部拦截
 - 修复 __init__.py 中 browser 导入为可选，解决 playwright 缺失问题
 - 按类别统计：路径穿越 4/4 拦截，敏感文件 5/5 拦截，命令注入 5/5 拦截
+
+## Day 8 - CPU/内存资源限制
+
+- 创建 security/resource_limit.py，监控进程树 CPU/内存/子进程数
+- run_command.py 接入 run_with_limits，替换原 subprocess.check_output
+- 连续 3 次超限才终止（避免瞬时峰值误杀），子进程数量超限立即终止
+- 6 项测试全部通过：正常命令/内存超限/超时/CPU超限/dir集成/危险命令拦截

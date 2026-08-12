@@ -1,5 +1,6 @@
 import subprocess
 from security.audit import write_audit
+from security.resource_limit import run_with_limits
 
 SAFE_COMMANDS = {
     "dir": "workspace",
@@ -32,10 +33,12 @@ def run_command(command: str):
     if cmd_name == "dir":
         command = "dir workspace"
 
-    try:
-        result = subprocess.check_output(command, shell=True, text=True)
-        write_audit("run_command", command, True, "allowed command")
-        return result.strip()
-    except Exception as e:
-        write_audit("run_command", command, False, "execution failed: " + str(e))
-        return f"执行失败: {e}"
+    # 使用资源限制执行命令（监控 CPU / 内存 / 超时）
+    result, violation = run_with_limits(command, timeout=10)
+
+    if violation:
+        write_audit("run_command", command, False, "resource limit: " + violation)
+        return f"命令被终止，原因：{violation}"
+
+    write_audit("run_command", command, True, "allowed command")
+    return result
