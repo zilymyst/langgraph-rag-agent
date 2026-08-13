@@ -22,3 +22,20 @@ chroma_db/
 # 系统文件
 Thumbs.db
 .DS_Store
+
+# 运行日志
+logs/
+
+# midscene demo（Node.js 项目，含大量 node_modules）
+midscene-demo/
+
+# skills 框架文件
+skills/
+
+# 测试用 workspace
+workspace_alice/
+
+# 测试生成的临时文件
+workspace/copy_test.txt
+workspace/test_approval.txt
+workspace/test_write.txt
