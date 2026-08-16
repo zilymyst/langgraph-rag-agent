@@ -11,7 +11,7 @@ MAX_MEMORY_MB = 200       # 进程树内存使用上限（MB）
 MAX_CHILDREN = 5          # 子进程数量上限（防止 fork bomb）
 MONITOR_INTERVAL = 0.1    # 监控检查间隔（秒）
 STRIKE_LIMIT = 3          # 连续超限次数上限（避免瞬时峰值误杀）
-
+GRACE_PERIOD = 2.0        # 启动宽限期（秒）：此期间跳过 CPU 检查，避免冷启动峰值误杀
 
 def kill_process_tree(proc: psutil.Process):
     """终止进程及其所有子进程"""
@@ -22,7 +22,6 @@ def kill_process_tree(proc: psutil.Process):
     except (psutil.NoSuchProcess, psutil.AccessDenied):
         pass
 
-
 def _get_tree_memory_mb(proc: psutil.Process) -> float:
     """获取进程树（主进程 + 所有子进程）的总内存（MB）"""
     total = proc.memory_info().rss / (1024 * 1024)
@@ -32,7 +31,6 @@ def _get_tree_memory_mb(proc: psutil.Process) -> float:
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             pass
     return total
-
 
 def _get_tree_cpu_percent(
     proc: psutil.Process,
@@ -76,7 +74,6 @@ def _get_tree_cpu_percent(
                 del child_procs[pid]
 
     return total
-
 
 def run_with_limits(
     command: str,
@@ -132,7 +129,8 @@ def run_with_limits(
             break
 
         # ---- 2. 超时检查 ----
-        if time.time() - start_time > timeout:
+        elapsed = time.time() - start_time
+        if elapsed > timeout:
             kill_process_tree(psutil_proc)
             violation = f"执行超时（>{timeout}s）"
             write_audit("resource_limit", command, False, violation)
@@ -144,15 +142,19 @@ def run_with_limits(
             children = psutil_proc.children(recursive=True)
             mem_mb = _get_tree_memory_mb(psutil_proc)
 
-            # CPU：连续 STRIKE_LIMIT 次超限才终止（避免瞬时峰值误杀）
-            if cpu > max_cpu:
-                cpu_strikes += 1
-                if cpu_strikes >= STRIKE_LIMIT:
-                    kill_process_tree(psutil_proc)
-                    violation = f"CPU 超限: {cpu:.1f}% > {max_cpu}%（连续 {cpu_strikes} 次）"
-                    write_audit("resource_limit", command, False, violation)
-                    break
+            # CPU：宽限期后才判超限（Python 冷启动有 CPU 峰值，避免误杀）
+            if elapsed > GRACE_PERIOD:
+                if cpu > max_cpu:
+                    cpu_strikes += 1
+                    if cpu_strikes >= STRIKE_LIMIT:
+                        kill_process_tree(psutil_proc)
+                        violation = f"CPU 超限: {cpu:.1f}% > {max_cpu}%（连续 {cpu_strikes} 次）"
+                        write_audit("resource_limit", command, False, violation)
+                        break
+                else:
+                    cpu_strikes = 0
             else:
+                # 宽限期内：重置计数，不处罚
                 cpu_strikes = 0
 
             # 内存：连续 STRIKE_LIMIT 次超限才终止

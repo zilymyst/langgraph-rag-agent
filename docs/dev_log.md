@@ -41,3 +41,6 @@
 - run_command.py 接入 run_with_limits，替换原 subprocess.check_output
 - 连续 3 次超限才终止（避免瞬时峰值误杀），子进程数量超限立即终止
 - 6 项测试全部通过：正常命令/内存超限/超时/CPU超限/dir集成/危险命令拦截
+=======
+- 审计日志字段从 path 重构为 target，统一记录多类工具行为
+>>>>>>> a57ad5b (feat(security): add resource limit with CPU/memory/process monitoring)
