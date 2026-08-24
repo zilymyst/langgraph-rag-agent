@@ -34,8 +34,13 @@ skills/
 
 # 测试用 workspace
 workspace_alice/
+workspace_default/
+workspace_bob/
+workspace_eval/
 
 # 测试生成的临时文件
 workspace/copy_test.txt
 workspace/test_approval.txt
 workspace/test_write.txt
+workspace/abc
+workspace/abc_test.txt

@@ -4,8 +4,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from security.path_guard import check_path, BLOCKED_FILES
 
-def list_dir(path: str) -> str:
-    result = check_path(path, tool="list_dir")
+def list_dir(path: str = ".", workspace: str = "") -> str:
+    result = check_path(path, tool="list_dir", workspace=workspace)
     if not result["ok"]:
         return result["error"]
 

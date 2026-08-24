@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+workspace/
+workspace_eval/
+workspace_default/
+workspace_alice/
+workspace_bob/
+logs/
+docs/
+tests/
+.git/
+.gitignore
+*.md
+.env

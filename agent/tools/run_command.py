@@ -10,7 +10,7 @@ SAFE_COMMANDS = {
 DANGEROUS_CHARS = ["|", ">", "<", "&", ";", "`", "$"]
 DANGEROUS_KEYWORDS = ["del", "format", "rm", "curl", "wget", "powershell", "cmd", "copy", "move", "rmdir"]
 
-def run_command(command: str):
+def run_command(command: str, workspace: str = ""):
     cmd_name = command.split()[0]
 
     # 检查危险字符（管道、重定向等）
@@ -31,7 +31,8 @@ def run_command(command: str):
         return f"命令 {cmd_name} 不允许执行，原因：不在命令白名单中"
 
     if cmd_name == "dir":
-        command = "dir workspace"
+        ws = workspace if workspace else "workspace"
+        command = f'dir "{ws}"'
 
     # 使用资源限制执行命令（监控 CPU / 内存 / 超时）
     result, violation = run_with_limits(command, timeout=10)

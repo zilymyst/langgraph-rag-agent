@@ -77,7 +77,12 @@ def executor(state: State, trace_id: str = "") -> None:
         # 执行工具
         start_time = time.time()
         try:
-            result = tool_map[tool_name](**args)
+            # 注入 workspace 参数（如果工具支持）
+            tool_args = dict(args)
+            workspace = state.get("workspace", "")
+            if workspace:
+                tool_args["workspace"] = workspace
+            result = tool_map[tool_name](**tool_args)
         except Exception as e:
             result = f"工具执行失败: {tool_name} - {e}"
         duration = time.time() - start_time

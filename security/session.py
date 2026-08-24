@@ -17,6 +17,7 @@ class Session:
         self.created_at = datetime.now().isoformat(timespec="seconds")
         self.state = {
             "task": "",
+            "workspace": "",
             "plan": [],
             "current_step": 0,
             "observation": "",

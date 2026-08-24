@@ -19,6 +19,7 @@ def run_agent_task(task_description: str):
 
     state = current_session.state
     state["task"] = task_description
+    state["workspace"] = current_session.workspace
     state["plan"] = []
     state["current_step"] = 0
     state["observation"] = ""
@@ -55,7 +56,7 @@ def run_agent_task(task_description: str):
 
 if __name__ == "__main__":
     print("=" * 50)
-    print("🤖 Task4 Agent（安全增强版）")
+    print("🤖 SafeAgent — 安全增强型 Agent 运行时")
     print("输入 history 查看历史任务")
     print("输入 sessions 查看所有会话")
     print("输入 switch <user_id> 切换用户")
