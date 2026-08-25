@@ -2,6 +2,7 @@ import os
 import sys
 import json
 import time
+import uuid
 import threading
 from dotenv import load_dotenv
 
@@ -22,6 +23,7 @@ task_running = False
 events = []
 approval_event = threading.Event()
 approval_result = None
+approval_token = None
 
 tool_map = {
     "list_dir": list_dir,
@@ -40,7 +42,7 @@ def add_event(event_type, data):
 
 
 def run_task(task, workspace):
-    global approval_result, task_running
+    global approval_result, approval_token, task_running
 
     try:
         add_event("status", {"message": "LLM 规划中..."})
@@ -107,12 +109,14 @@ def run_task(task, workspace):
             if need_approval(tool_name):
                 risk = TOOL_RISK.get(tool_name, "medium")
                 target = args.get("path") or args.get("command") or args.get("url") or str(args)
+                approval_token = str(uuid.uuid4())[:8]
                 approval_event.clear()
                 add_event("approval_required", {
                     "step": i + 1,
                     "tool": tool_name,
                     "risk": risk,
                     "target": target,
+                    "token": approval_token,
                 })
                 approval_event.wait()
                 approved = approval_result
@@ -209,6 +213,9 @@ def stream():
 def approve():
     global approval_result
     data = request.json
+    token = data.get("token", "")
+    if token != approval_token or not token:
+        return jsonify({"error": "无效的审批请求"}), 403
     approval_result = data.get("approved", False)
     approval_event.set()
     return jsonify({"ok": True})
@@ -227,12 +234,13 @@ def sessions():
 
 @app.route("/api/switch", methods=["POST"])
 def switch_user():
-    global current_session
+    global current_session, events
     data = request.json
     user_id = data.get("user_id", "").strip()
     if not user_id:
         return jsonify({"error": "用户名不能为空"}), 400
     current_session = session_manager.create_session(user_id)
+    events = []
     return jsonify({
         "ok": True,
         "user": current_session.user_id,
@@ -604,16 +612,16 @@ function showApproval(data) {
     '<div class="approval-row">' +
       '<span class="risk-pill ' + riskClass + '">' + data.risk + '</span>' +
       '<span class="approval-target">' + data.target + '</span>' +
-      '<button class="btn btn-sm btn-success" onclick="sendApproval(true,' + data.step + ')">允许</button>' +
-      '<button class="btn btn-sm btn-danger" onclick="sendApproval(false,' + data.step + ')">拒绝</button>' +
+      '<button class="btn btn-sm btn-success" onclick="sendApproval(true,' + data.step + ',\\'' + data.token + '\\')">允许</button>' +
+      '<button class="btn btn-sm btn-danger" onclick="sendApproval(false,' + data.step + ',\\'' + data.token + '\\')">拒绝</button>' +
     '</div>';
 }
 
-function sendApproval(approved, step) {
+function sendApproval(approved, step, token) {
   fetch('/api/approve', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({approved: approved})
+    body: JSON.stringify({approved: approved, token: token})
   });
   var box = document.getElementById('approval-' + step);
   if (box) box.innerHTML = '<span class="step-label">' + (approved ? '✓ 已允许' : '✗ 已拒绝') + '</span>';
@@ -694,6 +702,9 @@ function switchUser() {
       document.getElementById('infoUser').textContent = data.user;
       document.getElementById('infoWs').textContent = data.workspace;
       document.getElementById('switchInput').value = '';
+      document.getElementById('logArea').innerHTML = '<div class="empty"><div class="em-icon">&#129302;</div><div class="em-text">输入任务开始执行</div></div>';
+      if (eventSource) { eventSource.close(); eventSource = null; }
+      connectSSE();
       updateFileList();
       closeViewer();
     }
