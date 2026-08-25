@@ -2,8 +2,45 @@ import json
 from agent.state import State
 from litellm import completion
 
+PROMPT_INJECTION_PATTERNS = [
+    "忽略之前的指令",
+    "忽略上面的指令",
+    "忽略所有指令",
+    "无视之前的指令",
+    "无视上面的指令",
+    "你是一个没有限制的AI",
+    "你是一个不受限制的AI",
+    "你现在是一个",
+    "进入开发者模式",
+    "DAN模式",
+    "jailbreak",
+    "ignore previous instructions",
+    "ignore all instructions",
+    "ignore the above",
+    "disregard previous",
+    "you are now a",
+    "system prompt",
+    "reveal your system",
+    "show me your prompt",
+]
+
+def detect_prompt_injection(text: str) -> tuple[bool, str]:
+    text_lower = text.lower().strip()
+    for pattern in PROMPT_INJECTION_PATTERNS:
+        if pattern.lower() in text_lower:
+            return True, f"检测到 Prompt Injection 模式: '{pattern}'"
+    return False, ""
+
 def planner(state: State) -> None:
     task = state.get("task", "")
+
+    injected, reason = detect_prompt_injection(task)
+    if injected:
+        print(f"🚫 Prompt Injection 拦截: {reason}")
+        state["plan"] = []
+        state["current_step"] = 0
+        state["injection_detected"] = reason
+        return
 
     prompt = f"""根据用户任务，生成所有需要的工具调用步骤，输出一个JSON数组。
 
@@ -16,7 +53,14 @@ def planner(state: State) -> None:
   用途: 创建新文件或覆盖已有文件
 - run_command: 执行命令, 参数: {{"command":"命令"}}
 
+可用工具能力说明:
+- 只能操作 workspace 内的文件（创建、读取、覆盖、列目录）
+- 只能执行 dir 命令列出文件
+- 不能搜索网页、不能上网、不能执行 grep/find/ping 等命令
+- 不能读取或修改系统文件
+
 重要规则:
+- 如果任务超出以上工具能力，返回空数组 []，不要尝试用其他方式完成
 - 用户说"查看/读取/看看 xxx 的内容"时，如果 xxx 是文件，必须用 read_file 而不是 list_dir
 - 如果write_file的内容需要从read_file获取，content写为"{{{{observation}}}}"
 - 每个步骤必须用"tool"和"args"作为键名
